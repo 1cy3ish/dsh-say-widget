@@ -1,0 +1,20 @@
+{
+  "name": "dsh-say-widget",
+  "version": "1.1.0",
+  "private": true,
+  "description": "猴头虫语录挂件：点击角色，随机显示一句来自 shenjack.top 的语录。",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/1cy3ish/dsh-say-widget.git" },
+  "type": "module",
+  "engines": { "dsh": "^0.3.0-rc.2" },
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./character.png"
+  },
+  "files": ["index.js", "lib", "assets", "character.png", "locale/*.json", "cordis.patch.yml", "LICENSE", "README.md", "PROVENANCE.md"],
+  "scripts": { "test": "node --test test.mjs" },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" }
+  }
+}

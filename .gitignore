@@ -1,0 +1,11 @@
+# Private/local runtime artwork (no permission to redistribute the originals).
+/*.png
+/assets/*
+!/assets/whale-widget.js
+
+# Local files and build output.
+node_modules/
+.env
+.env.*
+*.log
+*.tgz
