@@ -1,7 +1,9 @@
-# Private/local runtime artwork (no permission to redistribute the originals).
+# Keep upstream and other local artwork out; allow only the project's two character images.
 /*.png
+!/character.png
 /assets/*
 !/assets/whale-widget.js
+!/assets/houyi-de-qu.png
 
 # Local files and build output.
 node_modules/
