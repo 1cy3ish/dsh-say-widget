@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
@@ -24,7 +25,8 @@ test.after(async () => {
   await rm(isolated, { recursive: true, force: true })
 })
 
-function start(t) {
+function start(t, { clearCache = true } = {}) {
+  if (clearCache) rmSync(join(isolated, '.dshsayw-says.json'), { force: true })
   const routes = new Map(), events = new Map(), cleanup = [], taps = []
   const conn = { requestRejection: req => req.denied ? 401 : null }
   const context = {
@@ -141,6 +143,46 @@ test('expired list stays available through a failed refresh and recovers', async
   await new Promise(setImmediate)
   assert.equal(await draw(), 'new')
   assert.equal(loads, 3)
+})
+
+test('persists a successful list and uses it offline after a new picker is created', async () => {
+  const file = join(isolated, 'persisted-says.json')
+  const first = createPicker(new AbortController().signal, async () => ['离线可用的一句'], () => 0, file)
+  assert.equal(await first(), '离线可用的一句')
+  const saved = JSON.parse(readFileSync(file, 'utf8'))
+  assert.deepEqual(saved.lines, ['离线可用的一句'])
+  const offline = createPicker(new AbortController().signal, async () => { throw Error('offline') }, () => 0, file)
+  assert.equal(await offline(), '离线可用的一句')
+  assert.equal(await offline(), '离线可用的一句')
+})
+
+test('a fresh successful refresh replaces the persisted list and corrupt caches are ignored', async () => {
+  const file = join(isolated, 'refresh-says.json')
+  let time = 0, loads = 0
+  const picker = createPicker(new AbortController().signal, async () => {
+    loads++
+    return loads === 1 ? ['旧的一句'] : ['新的一句']
+  }, () => time, file)
+  assert.equal(await picker(), '旧的一句')
+  time += 30 * 60 * 1000 + 1
+  assert.equal(await picker(), '旧的一句')
+  await new Promise(setImmediate)
+  assert.equal(await picker(), '新的一句')
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).lines, ['新的一句'])
+
+  await writeFile(file, '{"version":1,"lines":[""]}')
+  const recovered = createPicker(new AbortController().signal, async () => ['恢复的一句'], () => time, file)
+  assert.equal(await recovered(), '恢复的一句')
+})
+
+test('the installed host route serves persisted say lines while offline', async t => {
+  const cacheFile = join(isolated, '.dshsayw-says.json')
+  await writeFile(cacheFile, JSON.stringify({ version: 1, lines: ['断网也能看'] }))
+  t.mock.method(globalThis, 'fetch', async () => { throw Error('offline') })
+  const { draw } = start(t, { clearCache: false })
+  const result = await draw()
+  assert.equal(result.status, 200)
+  assert.deepEqual(JSON.parse(result.body), { say: '断网也能看' })
 })
 
 test('built-in roles respect installed artwork and preserve custom roles', async t => {
